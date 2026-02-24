@@ -83,6 +83,7 @@ export class TerminalInitialHintContribution extends Disposable implements ITerm
 		return instance.getContribution<TerminalInitialHintContribution>(TerminalInitialHintContribution.ID);
 	}
 	private readonly _decoration = this._register(new MutableDisposable<IDecoration>());
+	private readonly _hintDisposables = this._register(new DisposableStore());
 	private _xterm: IXtermTerminal & { raw: RawXtermTerminal } | undefined;
 	private readonly _cursorMoveListener = this._register(new MutableDisposable());
 
@@ -119,6 +120,7 @@ export class TerminalInitialHintContribution extends Disposable implements ITerm
 		this._hintWidget?.remove();
 		this._hintWidget = undefined;
 		this._decoration.clear();
+		this._hintDisposables.clear();
 	}
 
 	private _createHint(): void {
@@ -141,16 +143,16 @@ export class TerminalInitialHintContribution extends Disposable implements ITerm
 			if (this._xterm.raw.buffer.active.cursorX === 0) {
 				return;
 			}
-			this._register(marker);
+			this._hintDisposables.add(marker);
 			this._decoration.value = this._xterm.raw.registerDecoration({
 				marker,
 				x: this._xterm.raw.buffer.active.cursorX + 1,
 			});
 		}
 
-		this._register(this._xterm.raw.onKey(() => this.dispose()));
+		this._hintDisposables.add(this._xterm.raw.onKey(() => this.dispose()));
 
-		this._register(this._configurationService.onDidChangeConfiguration(e => {
+		this._hintDisposables.add(this._configurationService.onDidChangeConfiguration(e => {
 			if (e.affectsConfiguration(TerminalInitialHintSettingId.Enabled) && !this._configurationService.getValue(TerminalInitialHintSettingId.Enabled)) {
 				this.dispose();
 			}
@@ -158,7 +160,7 @@ export class TerminalInitialHintContribution extends Disposable implements ITerm
 
 		const inputModel = commandDetectionCapability.promptInputModel;
 		if (inputModel) {
-			this._register(inputModel.onDidChangeInput(() => {
+			this._hintDisposables.add(inputModel.onDidChangeInput(() => {
 				if (inputModel.value) {
 					this.dispose();
 				}
@@ -177,9 +179,9 @@ export class TerminalInitialHintContribution extends Disposable implements ITerm
 		if (!this._decoration.value) {
 			return;
 		}
-		this._register(this._decoration.value.onRender((e) => {
+		this._hintDisposables.add(this._decoration.value.onRender((e) => {
 			if (!this._hintWidget && this._xterm?.isFocused) {
-				const widget = this._register(this._instantiationService.createInstance(TerminalInitialHintWidget, instance));
+				const widget = this._hintDisposables.add(this._instantiationService.createInstance(TerminalInitialHintWidget, instance));
 				this._addon?.dispose();
 				this._hintWidget = widget.getDomNode();
 				if (!this._hintWidget) {
