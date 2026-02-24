@@ -42,6 +42,7 @@ export class MarkupCell extends Disposable {
 	private readonly localDisposables = this._register(new DisposableStore());
 	private readonly focusSwitchDisposable = this._register(new MutableDisposable());
 	private readonly editorDisposables = this._register(new DisposableStore());
+	private readonly _updateOptionsCts = this._register(new MutableDisposable<CancellationTokenSource>());
 	private foldingState: CellFoldingState;
 	private cellEditorOptions: CellEditorOptions;
 	private editorOptions: IEditorOptions;
@@ -185,7 +186,7 @@ export class MarkupCell extends Disposable {
 			this.editor.updateOptions(this.cellEditorOptions.getUpdatedValue(this.viewCell.internalMetadata, this.viewCell.uri));
 
 			const cts = new CancellationTokenSource();
-			this._register({ dispose() { cts.dispose(true); } });
+			this._updateOptionsCts.value = cts;
 			raceCancellation(this.viewCell.resolveTextModel(), cts.token).then(model => {
 				if (this._isDisposed) {
 					return;
